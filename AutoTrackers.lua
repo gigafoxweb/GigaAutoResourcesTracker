@@ -225,8 +225,6 @@ Restore = function()
     end
     if not hunterTarget and not primaryWanted and not treasureWanted then return end
     if UnitIsDeadOrGhost("player") or InCombatLockdown() then return end
-    if hunterTarget and (UnitAffectingCombat("player") or UnitCastingInfo("player")
-        or UnitChannelInfo("player")) then return end
     if C_Spell and C_Spell.GetSpellCooldown then
         local cooldown = C_Spell.GetSpellCooldown(61304)
         if cooldown and cooldown.duration and cooldown.duration > 0
@@ -234,13 +232,16 @@ Restore = function()
     end
     if GetTime() - lastAttempt < 2 then return end
     local target = hunterTarget or (primaryWanted and FindTracker(trackers, wanted))
-    if target and not hunterTarget then
-        restoreAttempts = restoreAttempts + 1
-    elseif not target and treasureWanted then
-        target = treasure
-        treasureAttempts = treasureAttempts + 1
-    end
+    if not target and treasureWanted then target = treasure end
     if not target then return end
+    -- Find Treasure can interrupt a cast or channel. Keep the request pending.
+    if (hunterTarget or target == treasure) and (UnitAffectingCombat("player")
+        or UnitCastingInfo("player") or UnitChannelInfo("player")) then return end
+    if target == treasure then
+        treasureAttempts = treasureAttempts + 1
+    elseif not hunterTarget then
+        restoreAttempts = restoreAttempts + 1
+    end
     lastAttempt = GetTime()
     local ok, err = pcall(C_Minimap.SetTracking, target.index, true)
     if ok and hunterTarget and not returning then
